@@ -102,11 +102,28 @@ async function loadMyPosts() {
 }
 loadMyPosts();
 
-// 들어온 제보 (자물쇠 규칙 덕분에 자기 반 것만 보여요)
-const { data: reports } = await supabase.from('reports').select('*')
-  .order('created_at', { ascending: false }).limit(20);
-$('#reports').innerHTML = (reports ?? []).map((r) =>
-  `<li><span>${r.grade}-${r.class_no} · ${esc(r.kind)} · ${esc(r.body)}</span></li>`).join('') || '<li>아직 제보가 없어요.</li>';
+// 들어온 제보 (자물쇠 규칙 덕분에 자기 반 것만 보여요) + 삭제
+async function loadReports() {
+  const { data, error } = await supabase.from('reports').select('*')
+    .order('created_at', { ascending: false }).limit(20);
+  if (error) {
+    $('#reports').innerHTML = `<li>제보를 불러오지 못했어요: ${esc(error.message)}</li>`;
+    return;
+  }
+  $('#reports').innerHTML = data.map((r) =>
+    `<li><span>${r.grade}-${r.class_no} · ${esc(r.kind)} · ${esc(r.body)}</span><button type="button" class="btn small gray" data-remove="${r.id}">삭제</button></li>`
+  ).join('') || '<li>아직 제보가 없어요.</li>';
+}
+$('#reports').addEventListener('click', async (e) => {
+  const id = e.target.dataset.remove;
+  if (!id || !confirm('이 제보를 완전히 지울까요? 되돌릴 수 없어요.')) return;
+  e.target.disabled = true;
+  const { data, error } = await supabase.from('reports').delete().eq('id', id).select('id');
+  if (error) alert('삭제 실패: ' + error.message);
+  else if (!data.length) alert('삭제할 권한이 없어요.');
+  loadReports();
+});
+loadReports();
 
 // 선생님만: 입력 담당 신청 승인
 if (me.role === 'teacher') {
