@@ -72,7 +72,8 @@ $('#post-form').addEventListener('submit', async (e) => {
     const path = `${post.id}/${crypto.randomUUID()}.${ext}`;
     const up = await supabase.storage.from('photos').upload(path, file, { contentType: file.type });
     if (up.error) { alert(`${file.name} 업로드 실패: ${up.error.message}`); continue; }
-    await supabase.from('post_photos').insert({ post_id: post.id, path });
+          const rec = await supabase.from('post_photos').insert({ post_id: post.id, path });
+      if (rec.error) alert(`${file.name} 기록 실패: ${rec.error.message}`);
   }
 
   msg.textContent = '게시했어요. 학생 화면에 바로 보여요.';
