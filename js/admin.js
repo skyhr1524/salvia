@@ -82,22 +82,29 @@ $('#post-form').addEventListener('submit', async (e) => {
   loadMyPosts();
 });
 
-// 내가 올린 글 + 삭제
+// 올라온 글 관리 + 삭제 (선생님: 전체, 반 담당: 자기 반)
+const KIND = { range: '시험범위', task: '수행평가', notice: '공지' };
+const target = (p) => p.grade == null ? '학교 전체'
+  : p.class_no == null ? `${p.grade}학년 전체` : `${p.grade}-${p.class_no}`;
+
 async function loadMyPosts() {
-  const { data: { user } } = await supabase.auth.getUser();
-  const { data } = await supabase.from('posts').select('id, title, due_date, post_photos(path)')
-    .eq('created_by', user.id).order('created_at', { ascending: false });
+  let q = supabase.from('posts')
+    .select('id, kind, title, due_date, grade, class_no, post_photos(path)')
+    .order('created_at', { ascending: false });
+  if (me.role === 'class') q = q.eq('grade', me.grade).eq('class_no', me.class_no);
+  const { data } = await q;
   const rows = data ?? [];
   $('#my-posts').innerHTML = rows.map((p) =>
-    `<li><span>${mmdd(p.due_date)} · ${esc(p.title)}</span><button type="button" class="btn small gray" data-del="${p.id}">삭제</button></li>`
-  ).join('') || '<li>아직 올린 글이 없어요.</li>';
+    `<li><span>${target(p)} · ${KIND[p.kind]} · ${mmdd(p.due_date)} · ${esc(p.title)}</span><button type="button" class="btn small gray" data-del="${p.id}">삭제</button></li>`
+  ).join('') || '<li>올라온 글이 없어요.</li>';
   $('#my-posts').onclick = async (e) => {
     const id = e.target.dataset.del;
-    if (!id || !confirm('이 글을 지울까요?')) return;
+    if (!id || !confirm('이 글을 지울까요? 사진도 같이 지워져요.')) return;
     const post = rows.find((p) => String(p.id) === id);
     const paths = post.post_photos.map((ph) => ph.path);
     if (paths.length) await supabase.storage.from('photos').remove(paths);
-    await supabase.from('posts').delete().eq('id', id);
+    const { error } = await supabase.from('posts').delete().eq('id', id);
+    if (error) alert('삭제 실패: ' + error.message);
     loadMyPosts();
   };
 }
